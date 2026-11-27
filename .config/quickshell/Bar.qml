@@ -893,9 +893,13 @@ Scope {
     readonly property bool wsMinimal: cfg.wsStyle === "minimal"
     readonly property bool wsNumbers: cfg.wsStyle === "numbers"
     function wsWheel(dy) {
-        // Wheel up = previous slot, down = next (matches the visual order of the lane).
+        // Direction follows what the module shows. The dots lane draws 1 at the top and
+        // 10 at the bottom, so wheel-up has to go to the previous (lower) workspace for
+        // the highlight to travel up. The number-only style has no lane to match, so
+        // there wheel-up advances and wheel-down lowers the number.
+        const dir = root.wsMinimal ? (dy > 0 ? "+1" : "-1") : (dy > 0 ? "-1" : "+1");
         // m+ / m- stay inside the focused monitor's block (e+1 crossed screens).
-        run("hyprctl dispatch 'hl.dsp.focus({workspace=\"m" + (dy > 0 ? "-1" : "+1") + "\"})'");
+        run("hyprctl dispatch 'hl.dsp.focus({workspace=\"m" + dir + "\"})'");
     }
     component Lane: GridLayout {
         property int gap: 0
