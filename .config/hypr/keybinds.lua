@@ -148,7 +148,9 @@ bind(mainMod .. " + " .. close_key,         hl.dsp.window.close())
 bind(mainMod .. " + " .. lock_key,          hl.dsp.exec_cmd("hyprlock"))
 bind(mainMod .. " + " .. power_key,         hl.dsp.exec_cmd("qs ipc call powermenu toggle"))
 bind(mainMod .. " + " .. settings_key,      hl.dsp.exec_cmd("qs ipc call settings toggle"))
-bind(mainMod .. " + " .. wallpapers_key,    hl.dsp.exec_cmd("qs -n -p ~/.config/quickshell/hyprquickpaper"))
+-- Launch through the shell's IPC so it is spawned by Quickshell, not by Hyprland:
+-- the picker mispositions its carousel when Hyprland is the parent.
+bind(mainMod .. " + " .. wallpapers_key,    hl.dsp.exec_cmd("qs ipc call bar wallpapers"))
 bind(mainMod .. " + " .. colorpicker_key, hl.dsp.exec_cmd("qs ipc call colorpicker toggle"))
 bind(mainMod .. " + " .. fullscreen_key,    hl.dsp.window.fullscreen({ mode = 0 }))
 bind(mainMod .. " + " .. opacity_key,       hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/opacity.sh"))

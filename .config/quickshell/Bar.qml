@@ -638,6 +638,8 @@ Scope {
             if (root.styles.indexOf(st) >= 0) { cfg.style = st; root.save(); }
         }
         function customize(): void { root.openSettings(); }
+        // Launch the wallpaper picker as a child of this shell (same path the bar button uses).
+        function wallpapers(): void { root.run("qs -n -p ~/.config/quickshell/hyprquickpaper") }
         function moveModule(id: string, section: string): void {
             if (root.valid(id) && root.sections.indexOf(section) >= 0) { root.moveTo(id, section); root.save(); }
         }
