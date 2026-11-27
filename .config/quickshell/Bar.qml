@@ -1112,6 +1112,26 @@ Scope {
         implicitWidth: root.vertical ? root.panelThick : content.implicitWidth + padEff + basePad
         implicitHeight: root.vertical ? Math.max(20, content.implicitHeight + Math.round(padEff * 0.4))
                                       : Math.max(root.panelThick - 2, content.implicitHeight)
+        // Nerd Font icons sit on a monospace advance (0.6em) but the patched glyphs are
+        // 1.5-2x wider than it, and Qt anchors the ink at the pen origin -- so they hang
+        // to the right by half the overflow. Measure it and shift back.
+        TextMetrics {
+            id: glyphMetrics; font.family: Theme.iconFont
+            font.pixelSize: mod.glyphSize + mod.tn.glyphSize; text: mod.shownGlyph
+        }
+        readonly property real glyphInkFix: {
+            const b = glyphMetrics.tightBoundingRect;
+            return glyphMetrics.advanceWidth / 2 - (b.x + b.width / 2);
+        }
+        TextMetrics {
+            id: shownMetrics
+            font.family: (root.defMap[mod.mid] && root.defMap[mod.mid].g) ? Theme.iconFont : Theme.fontFamily
+            font.pixelSize: mod.baseSize + mod.tn.textSize; font.bold: mod.bold; text: mod.shown
+        }
+        readonly property real shownInkFix: (root.defMap[mod.mid] && root.defMap[mod.mid].g)
+            ? shownMetrics.advanceWidth / 2
+              - (shownMetrics.tightBoundingRect.x + shownMetrics.tightBoundingRect.width / 2)
+            : 0
         GridLayout {
             id: content; anchors.centerIn: parent
             anchors.verticalCenterOffset: root.vertical ? mod.tn.y : mod.yOffset + mod.tn.y
@@ -1138,7 +1158,7 @@ Scope {
                 font.family: Theme.iconFont; font.pixelSize: mod.glyphSize + mod.tn.glyphSize
                 renderType: Text.NativeRendering
                 transform: [
-                    Translate { x: mod.iconX + mod.tn.iconX; y: mod.iconY + mod.iconYEff },
+                    Translate { x: mod.iconX + mod.tn.iconX + mod.glyphInkFix; y: mod.iconY + mod.iconYEff },
                     Scale {
                         xScale: mod.glyphXScale * mod.tn.scaleX; yScale: mod.tn.scaleY; origin.x: glyphText.width / 2
                         origin.y: glyphText.height / 2
@@ -1154,7 +1174,7 @@ Scope {
                 font.family: (root.defMap[mod.mid] && root.defMap[mod.mid].g) ? Theme.iconFont : Theme.fontFamily
                 font.bold: mod.bold
                 font.pixelSize: mod.baseSize + mod.tn.textSize; renderType: Text.NativeRendering
-                transform: Translate { x: mod.textX + mod.tn.textX; y: mod.textY + mod.tn.textY }
+                transform: Translate { x: mod.textX + mod.tn.textX + mod.shownInkFix; y: mod.textY + mod.tn.textY }
             }
         }
     }
