@@ -81,7 +81,7 @@ source /etc/os-release
 
 # Arch-compatible distributions normally identify themselves
 # through ID_LIKE=arch or ID=arch.
-if [[ "${ID:-}" != "arch" && "${ID_LIKE:-}" != *arch* ]]; then
+if [[ "${ID:-}" != "arch" && "${ID:-}" != "artix" && "${ID_LIKE:-}" != *arch* ]]; then
     error "This installer is intended for Arch-compatible Linux distributions."
     error "Detected: ${PRETTY_NAME:-unknown}"
     exit 1
@@ -173,7 +173,7 @@ else
 
     if [[ "${#OFFICIAL_PACKAGES[@]}" -gt 0 ]]; then
         info "Installing official-repo packages..."
-        if sudo pacman -Syu --needed --noconfirm "${OFFICIAL_PACKAGES[@]}"; then
+        if sudo pacman -S --needed --noconfirm "${OFFICIAL_PACKAGES[@]}"; then
             success "Official-repo packages installed."
         else
             warning "pacman reported an error installing one or more official-repo packages. Continuing anyway."
@@ -201,7 +201,7 @@ fi
 # Default shell
 # --------------------------------------------------
 
-if [[ -x /bin/zsh ]]; then
+if false && [[ -x /bin/zsh ]]; then   # skipped: keep the current login shell
     if [[ "$SHELL" != "/bin/zsh" ]]; then
         info "Setting Zsh as the default shell..."
 
