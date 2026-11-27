@@ -893,7 +893,8 @@ Scope {
     readonly property bool wsMinimal: cfg.wsStyle === "minimal"
     readonly property bool wsNumbers: cfg.wsStyle === "numbers"
     function wsWheel(dy) {
-        run("hyprctl dispatch 'hl.dsp.focus({workspace=\"e" + (dy > 0 ? "+1" : "-1") + "\"})'");
+        // m+ / m- stay inside the focused monitor's block (e+1 crossed screens)
+        run("hyprctl dispatch 'hl.dsp.focus({workspace=\"m" + (dy > 0 ? "+1" : "-1") + "\"})'");
     }
     component Lane: GridLayout {
         property int gap: 0
@@ -1224,6 +1225,8 @@ Scope {
     component Slot: Loader {
         id: slot
         required property string modelData
+        // Output this bar is showing, so modules can scope themselves per monitor.
+        readonly property string monName: Screen.name
         readonly property bool isSlot: true; readonly property bool dragAllowed: cfg.dragModules
         property bool dragging: false; property real dragDx: 0; property real dragDy: 0
         signal droppedAt(real sx, real sy)
@@ -1232,7 +1235,10 @@ Scope {
         visible: root.modVisible(modelData); Layout.alignment: Qt.AlignCenter; z: dragging ? 100 : 0
         opacity: dragging ? 0.75 : 1; transform: Translate { x: slot.dragDx; y: slot.dragDy }
         sourceComponent: root.comps[modelData] ?? root.comps.icon
-        onLoaded: if (item.mid !== undefined) item.mid = modelData
+        onLoaded: {
+            if (item.mid !== undefined) item.mid = modelData
+            if (item.monName !== undefined) item.monName = slot.monName
+        }
     }
     component CornerShape: Item {
         id: cs
@@ -1540,6 +1546,21 @@ Scope {
         Item {
             id: wd0
             readonly property var tn: root.tune("ws", root.vertical)
+            // Hyprland numbers workspaces globally, so the second monitor's block is 11..20.
+            // Show only the workspaces living on this bar's output and label them 1..N.
+            // Empty monName (window not resolved yet) falls back to showing everything.
+            property string monName: ""
+            function onThisMonitor(w) {
+                if (!w || w.id <= 0) return false;
+                if (wd0.monName === "") return true;
+                return !!w.monitor && String(w.monitor.name) === wd0.monName;
+            }
+            readonly property var mine: Hyprland.workspaces.values.filter(w => wd0.onThisMonitor(w))
+            function localId(id) {
+                const ids = wd0.mine.map(w => w.id).sort((a, b) => a - b);
+                const i = ids.indexOf(id);
+                return i >= 0 ? i + 1 : id;
+            }
             implicitWidth: root.vertical ? root.panelThick : wsLane.implicitWidth + 12
             implicitHeight: wsLane.implicitHeight + (root.vertical ? 12 : 0)
             Lane {
@@ -1552,7 +1573,7 @@ Scope {
                         id: dot
                         required property var modelData
                         readonly property bool wide: modelData.focused && !root.wsNumbers
-                        visible: modelData.id > 0
+                        visible: wd0.onThisMonitor(modelData)
                         Layout.alignment: Qt.AlignCenter
                         implicitWidth: !root.vertical && wide ? Math.round(root.wsBoxPx * 3.2) : root.wsBoxPx
                         implicitHeight: root.vertical && wide ? Math.round(root.wsBoxPx * 2.4) : root.wsBoxPx
@@ -1567,7 +1588,7 @@ Scope {
                             anchors.centerIn: parent
                             active: cfg.wsText
                             sourceComponent: Text {
-                                text: dot.modelData.id; color: Theme.text; font.family: Theme.fontFamily
+                                text: wd0.localId(dot.modelData.id); color: Theme.text; font.family: Theme.fontFamily
                                 font.pixelSize: Math.max(4, Math.round(root.wsBoxPx * 0.62 * cfg.wsTextScale)) + wd0.tn.textSize
                                 font.bold: dot.modelData.focused
                                 renderType: Text.NativeRendering
@@ -1585,7 +1606,7 @@ Scope {
                         }
                         Tip {
                             id: dotTip; hot: dotMa.containsMouse
-                            title: "Workspace " + dot.modelData.id
+                            title: "Workspace " + wd0.localId(dot.modelData.id)
                                    + (dot.modelData.urgent ? " · urgent" : dot.modelData.focused ? " · focused" : "")
                             hints: cfg.tooltipHints ? root.wsHints : ""
                         }
@@ -1611,11 +1632,25 @@ Component {
         readonly property int circle: root.vertical
             ? Math.max(8, Math.min(Math.round(root.wsBoxPx * 1.5), root.panelThick - hit - 2))
             : Math.max(8, Math.min(Math.round(root.wsBoxPx * 1.5), root.panelThick - 4))
-        readonly property var focusedWs: Hyprland.focusedWorkspace
-        readonly property int focusedId: focusedWs ? focusedWs.id : 0
+        // Same per-output scoping as the numbered style: only this monitor's workspaces.
+        property string monName: ""
+        function onThisMonitor(w) {
+            if (!w || w.id <= 0) return false;
+            if (wm.monName === "") return true;
+            return !!w.monitor && String(w.monitor.name) === wm.monName;
+        }
+        readonly property var mine: Hyprland.workspaces.values.filter(w => wm.onThisMonitor(w))
+        function localId(id) {
+            const ids = wm.mine.map(w => w.id).sort((a, b) => a - b);
+            const i = ids.indexOf(id);
+            return i >= 0 ? i + 1 : id;
+        }
+        // the workspace this bar's monitor is currently showing (may not be the focused one)
+        readonly property var activeWs: wm.mine.find(w => w.active) ?? null
+        readonly property int activeId: activeWs ? activeWs.id : 0
         readonly property int perRow: Math.max(1, Math.floor((root.panelThick - 6) / hit))
         readonly property int perCol: Math.max(1, Math.floor((root.panelThick - 4) / hit))
-        readonly property int wsCount: Math.max(1, Hyprland.workspaces.values.length)
+        readonly property int wsCount: Math.max(1, wm.mine.length)
         readonly property var tn: root.tune("ws", root.vertical)
         implicitWidth: root.vertical ? root.panelThick : lay.implicitWidth + 12
         implicitHeight: root.vertical ? lay.implicitHeight + 4 : root.panelThick
@@ -1639,7 +1674,7 @@ Component {
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: wm.tn.textX
                     anchors.verticalCenterOffset: wm.tn.y + wm.tn.textY
-                    text: wm.focusedId > 0 ? wm.focusedId : ""
+                    text: wm.activeId > 0 ? wm.localId(wm.activeId) : ""
                     color: wmMa.containsMouse ? Theme.accent2 : Theme.text
                     font.family: Theme.fontFamily; font.bold: true
                     // same size formula as StatBadge's `wantedPx`
@@ -1661,7 +1696,7 @@ Component {
                     delegate: Item {
                         id: wd
                         required property var modelData
-                        visible: modelData.id > 0
+                        visible: wm.onThisMonitor(modelData)
                         width: wm.hit; height: wm.hit
                         // purely visual: no mouse input
                         Rectangle {
@@ -1687,7 +1722,7 @@ Component {
         }
         Tip {
             id: wmTip; hot: wmMa.containsMouse
-            title: "Workspace " + wm.focusedId
+            title: wm.activeId > 0 ? "Workspace " + wm.localId(wm.activeId) : ""
             hints: cfg.tooltipHints ? root.wsHints : ""
         }
         WheelHandler {

@@ -252,10 +252,13 @@ bind(mainMod .. " + code:86", function() zoomfunction(0.3) end, { repeating = tr
 bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
 bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
 
+-- Workspace slots are per monitor: id 0 owns 1..10, id 1 owns 11..20 (see
+-- monitors.lua). m~N is Hyprland's monitor-relative selector, so SUPER+3 means
+-- "slot 3 on the focused screen" instead of a fixed global workspace.
 for i = 1, 10 do
     local key = i % 10
-    bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-    bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+    bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = "m~" .. i }))
+    bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = "m~" .. i }))
 end
 
 bind(mainMod .. " + SHIFT + E", hl.dsp.exit())
